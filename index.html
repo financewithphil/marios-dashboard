@@ -147,12 +147,15 @@
                 <table class="data-table" id="postsTable">
                     <thead>
                         <tr>
-                            <th>Title</th><th>Platform</th><th>Type</th>
-                            <th class="sortable" onclick="sortPostsBy('newest')">Date <span id="sort-arrow-newest">▼</span></th>
-                            <th class="sortable" onclick="sortPostsBy('views')">Views <span id="sort-arrow-views"></span></th>
-                            <th class="sortable" onclick="sortPostsBy('likes')">Likes <span id="sort-arrow-likes"></span></th>
-                            <th class="sortable" onclick="sortPostsBy('comments')">Comments <span id="sort-arrow-comments"></span></th>
-                            <th class="sortable" onclick="sortPostsBy('engagement')">Engagement % <span id="sort-arrow-engagement"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('title')">Title <span class="sort-arrow" id="sort-arrow-title"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('platform')">Platform <span class="sort-arrow" id="sort-arrow-platform"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('type')">Type <span class="sort-arrow" id="sort-arrow-type"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('date')">Date <span class="sort-arrow" id="sort-arrow-date">▼</span></th>
+                            <th class="sortable" onclick="sortPostsBy('views')">Views <span class="sort-arrow" id="sort-arrow-views"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('likes')">Likes <span class="sort-arrow" id="sort-arrow-likes"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('comments')">Comments <span class="sort-arrow" id="sort-arrow-comments"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('shares')">Shares <span class="sort-arrow" id="sort-arrow-shares"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('engagement')">Engagement % <span class="sort-arrow" id="sort-arrow-engagement"></span></th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -164,6 +167,12 @@
 
     <!-- Tab: Insights -->
     <main id="tab-insights" class="tab-content">
+        <!-- S0: Platform Strategy Suggestions -->
+        <div class="card" style="margin-bottom:16px">
+            <h3>📊 Platform Content Strategy — Based on Your Data</h3>
+            <div id="platformStrategiesGrid" class="strategy-grid"></div>
+        </div>
+
         <!-- S1: Heatmap -->
         <div class="card"><h3>Optimal Posting Times</h3><div id="heatmapContainer" class="heatmap-container"></div></div>
 

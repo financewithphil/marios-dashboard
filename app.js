@@ -13,6 +13,7 @@ const FOLLOWERS = { instagram: 1500, tiktok: 898, youtube: 1250 };
 let charts = {};
 let currentPostPage = 1;
 const POSTS_PER_PAGE = 15;
+let postSortState = { field: 'date', asc: false };
 
 // ── Utility ──
 const uuid = () => crypto.randomUUID();
@@ -251,14 +252,7 @@ function seedData() {
         addComment(positiveTexts[Math.floor(Math.random() * positiveTexts.length)], 'positive', PLATFORMS[Math.floor(Math.random()*3)], Math.random() > 0.35);
     }
 
-    // Deals
-    deals.push(
-        { id: uuid(), brand: 'Blue Yeti Microphones', amount: 1200, platform: 'youtube', type: 'sponsorship', status: 'completed', date: '2025-09-15', deliverables: '30-sec mid-roll + social post', postUrl: '', contact: 'sarah@blueyeti.com', deadline: '2025-10-01', notes: 'Great partnership, open to renewal' },
-        { id: uuid(), brand: 'Calm App', amount: 2500, platform: 'instagram', type: 'brand_deal', status: 'paid', date: '2025-11-01', deliverables: '2 IG reels + 1 story series', postUrl: '', contact: 'partnerships@calm.com', deadline: '2025-11-30', notes: 'Mental health alignment perfect' },
-        { id: uuid(), brand: 'Hay House Publishing', amount: 800, platform: 'youtube', type: 'affiliate', status: 'delivered', date: '2025-12-10', deliverables: 'Book mention in 3 episodes + link', postUrl: '', contact: 'affiliate@hayhouse.com', deadline: '2026-01-15', notes: 'Ongoing affiliate commission' },
-        { id: uuid(), brand: 'Athletic Greens (AG1)', amount: 3000, platform: 'tiktok', type: 'sponsorship', status: 'negotiation', date: '2026-02-01', deliverables: '3 TikTok posts + YouTube integration', postUrl: '', contact: 'creators@athleticgreens.com', deadline: '2026-03-01', notes: 'Pending contract review' },
-        { id: uuid(), brand: 'Headspace', amount: 1500, platform: 'instagram', type: 'ugc', status: 'prospect', date: '2026-03-15', deliverables: 'UGC content for their channels', postUrl: '', contact: '', deadline: '', notes: 'Initial outreach sent' }
-    );
+    // No seed deals — user enters real deals only
 
     savePosts(posts);
     saveComments(comments);
@@ -490,34 +484,67 @@ function getFilteredPosts() {
     let posts = getPosts();
     const plat = document.getElementById('filterPlatform').value;
     const type = document.getElementById('filterType').value;
-    const ds = document.getElementById('filterDateStart').value;
-    const de = document.getElementById('filterDateEnd').value;
-    const sort = document.getElementById('filterSort').value;
+    const ds   = document.getElementById('filterDateStart').value;
+    const de   = document.getElementById('filterDateEnd').value;
 
     if (plat !== 'all') posts = posts.filter(p => p.platform === plat);
     if (type !== 'all') posts = posts.filter(p => p.type === type);
     if (ds) posts = posts.filter(p => p.date >= ds);
     if (de) posts = posts.filter(p => p.date <= de);
 
-    const sortFns = {
-        newest: (a, b) => new Date(b.date) - new Date(a.date),
-        views: (a, b) => b.views - a.views,
-        likes: (a, b) => b.likes - a.likes,
-        comments: (a, b) => b.comments - a.comments,
-        engagement: (a, b) => parseFloat(b.engagementRate) - parseFloat(a.engagementRate)
-    };
-    posts.sort(sortFns[sort] || sortFns.newest);
+    // Keep dropdown in sync as a secondary filter
+    const dropSort = document.getElementById('filterSort').value;
+    const dropMap = { newest: 'date', views: 'views', likes: 'likes', comments: 'comments', engagement: 'engagement' };
+    if (dropMap[dropSort] && postSortState.field !== dropMap[dropSort]) {
+        postSortState = { field: dropMap[dropSort], asc: false };
+    }
+
+    const { field, asc } = postSortState;
+    posts.sort((a, b) => {
+        let av, bv;
+        switch (field) {
+            case 'title':      av = (a.title || '').toLowerCase();      bv = (b.title || '').toLowerCase();      break;
+            case 'platform':   av = a.platform || '';                    bv = b.platform || '';                   break;
+            case 'type':       av = a.type || '';                        bv = b.type || '';                       break;
+            case 'date':       av = a.date || '';                        bv = b.date || '';                       break;
+            case 'views':      av = a.views || 0;                        bv = b.views || 0;                       break;
+            case 'likes':      av = a.likes || 0;                        bv = b.likes || 0;                       break;
+            case 'comments':   av = a.comments || 0;                     bv = b.comments || 0;                    break;
+            case 'shares':     av = a.shares || 0;                       bv = b.shares || 0;                      break;
+            case 'engagement': av = parseFloat(a.engagementRate) || 0;   bv = parseFloat(b.engagementRate) || 0; break;
+            default:           av = a.date || '';                        bv = b.date || '';
+        }
+        if (av < bv) return asc ? -1 : 1;
+        if (av > bv) return asc ? 1 : -1;
+        return 0;
+    });
     return posts;
 }
 
+const ALL_SORT_FIELDS = ['title','platform','type','date','views','likes','comments','shares','engagement'];
+
 function sortPostsBy(field) {
-    document.getElementById('filterSort').value = field;
-    // Update arrow indicators
-    ['newest','views','likes','comments','engagement'].forEach(f => {
+    if (postSortState.field === field) {
+        postSortState.asc = !postSortState.asc;
+    } else {
+        postSortState.field = field;
+        postSortState.asc = ['title','platform','type'].includes(field); // text cols default A→Z, numeric cols default high→low
+    }
+    // Sync dropdown for the fields it covers
+    const fieldToDropdown = { date: 'newest', views: 'views', likes: 'likes', comments: 'comments', engagement: 'engagement' };
+    if (fieldToDropdown[field]) document.getElementById('filterSort').value = fieldToDropdown[field];
+
+    updateSortArrows();
+    currentPostPage = 1;
+    renderPostAnalysis();
+}
+
+function updateSortArrows() {
+    ALL_SORT_FIELDS.forEach(f => {
         const el = document.getElementById('sort-arrow-' + f);
-        if (el) el.textContent = f === field ? '▼' : '';
+        if (!el) return;
+        el.textContent = f === postSortState.field ? (postSortState.asc ? '▲' : '▼') : '';
     });
-    applyPostFilters();
 }
 
 function applyPostFilters() {
@@ -574,6 +601,8 @@ function renderPostAnalysis() {
     const start = (currentPostPage - 1) * POSTS_PER_PAGE;
     const pagePosts = posts.slice(start, start + POSTS_PER_PAGE);
 
+    updateSortArrows();
+
     const tbody = document.querySelector('#postsTable tbody');
     tbody.innerHTML = pagePosts.map(p => `
         <tr onclick="showPostDetail('${p.id}')">
@@ -584,6 +613,7 @@ function renderPostAnalysis() {
             <td>${fmt(p.views)}</td>
             <td>${fmt(p.likes)}</td>
             <td>${p.comments}</td>
+            <td>${fmt(p.shares || 0)}</td>
             <td>${p.engagementRate}%</td>
         </tr>
     `).join('');
@@ -601,11 +631,151 @@ function renderPostAnalysis() {
 function goToPostPage(n) { currentPostPage = n; renderPostAnalysis(); }
 
 // ──────────────────────────
+//  PLATFORM STRATEGY
+// ──────────────────────────
+function renderPlatformStrategies() {
+    const posts = getPosts();
+    const grid  = document.getElementById('platformStrategiesGrid');
+    if (!grid) return;
+
+    if (!posts.length) {
+        grid.innerHTML = '<p style="color:var(--text-secondary);padding:16px">Add posts to generate strategy suggestions.</p>';
+        return;
+    }
+
+    const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const BLOCKS = ['12am–3am','3am–6am','6am–9am','9am–12pm','12pm–3pm','3pm–6pm','6pm–9pm','9pm–12am'];
+
+    const platformMeta = {
+        instagram: { label: 'Instagram', icon: '📸', color: '#E1306C' },
+        tiktok:    { label: 'TikTok',    icon: '🎵', color: '#00f2ea' },
+        youtube:   { label: 'YouTube',   icon: '▶️',  color: '#FF0000' },
+    };
+
+    const cards = PLATFORMS.map(plat => {
+        const pp = posts.filter(p => p.platform === plat);
+        if (!pp.length) return `<div class="strategy-card" style="border-top:3px solid ${platformMeta[plat].color}">
+            <div class="strategy-platform" style="color:${platformMeta[plat].color}">${platformMeta[plat].icon} ${platformMeta[plat].label}</div>
+            <p style="color:var(--text-secondary);font-size:0.82rem">No posts yet — add data to see strategy.</p>
+        </div>`;
+
+        // ── Best content type ──
+        const typeGroups = {};
+        pp.forEach(p => {
+            if (!typeGroups[p.type]) typeGroups[p.type] = [];
+            typeGroups[p.type].push(parseFloat(p.engagementRate) || 0);
+        });
+        const bestType = Object.entries(typeGroups)
+            .map(([t, arr]) => ({ t, avg: arr.reduce((a,b)=>a+b,0)/arr.length, count: arr.length }))
+            .filter(x => x.count >= 1)
+            .sort((a,b) => b.avg - a.avg)[0];
+
+        // ── Best day of week ──
+        const dayViews = Array(7).fill(0), dayCounts = Array(7).fill(0);
+        pp.forEach(p => {
+            if (!p.date) return;
+            const d = new Date(p.date).getDay();
+            dayViews[d] += p.views || 0;
+            dayCounts[d]++;
+        });
+        const dayAvg = dayViews.map((v,i) => dayCounts[i] ? v/dayCounts[i] : 0);
+        const bestDayIdx = dayAvg.indexOf(Math.max(...dayAvg));
+        const bestDay = dayCounts[bestDayIdx] ? DAYS[bestDayIdx] : null;
+
+        // ── Best time block ──
+        const blockViews = Array(8).fill(0), blockCounts = Array(8).fill(0);
+        pp.forEach(p => {
+            if (!p.time) return;
+            const h = parseInt(p.time.split(':')[0]);
+            const idx = Math.floor(h / 3);
+            blockViews[idx] += p.views || 0;
+            blockCounts[idx]++;
+        });
+        const blockAvg = blockViews.map((v,i) => blockCounts[i] ? v/blockCounts[i] : 0);
+        const bestBlockIdx = blockAvg.indexOf(Math.max(...blockAvg));
+        const bestBlock = blockCounts[bestBlockIdx] ? BLOCKS[bestBlockIdx] : null;
+
+        // ── Avg engagement & views ──
+        const avgEng  = (pp.reduce((a,p) => a + (parseFloat(p.engagementRate)||0), 0) / pp.length).toFixed(2);
+        const avgViews = Math.round(pp.reduce((a,p) => a + (p.views||0), 0) / pp.length);
+
+        // ── Posting frequency last 90 days ──
+        const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 90);
+        const recent = pp.filter(p => p.date && new Date(p.date) >= cutoff);
+        const postsPerMonth = (recent.length / 3).toFixed(1);
+
+        // ── Top performing content theme (highest view post) ──
+        const topPost = [...pp].sort((a,b) => (b.views||0)-(a.views||0))[0];
+
+        // ── Generate actionable recommendations ──
+        const recs = [];
+
+        // Content type rec
+        if (bestType) {
+            const typeLabels = { reel:'Reels', carousel:'Carousels', video:'Long-form Videos', short:'Shorts', story:'Stories', post:'Static Posts' };
+            recs.push({ icon:'🎯', text: `<strong>${typeLabels[bestType.t] || bestType.t}</strong> drive your highest engagement (${bestType.avg.toFixed(2)}% avg) — prioritize this format` });
+        }
+
+        // Timing rec
+        if (bestDay && bestBlock) {
+            recs.push({ icon:'⏰', text: `Your best window is <strong>${bestDay}s, ${bestBlock}</strong> — schedule posts here for peak reach` });
+        } else if (bestDay) {
+            recs.push({ icon:'⏰', text: `<strong>${bestDay}s</strong> consistently outperform other days — add post times to sharpen this` });
+        }
+
+        // Frequency rec
+        const targetFreq = { instagram: 3, tiktok: 5, youtube: 2 };
+        const target = targetFreq[plat];
+        if (parseFloat(postsPerMonth) < target) {
+            recs.push({ icon:'📅', text: `Posting ~${postsPerMonth}/month — aim for <strong>${target}+ posts/month</strong> to improve algorithmic reach` });
+        } else {
+            recs.push({ icon:'📅', text: `Strong cadence at <strong>${postsPerMonth} posts/month</strong> — consistency is paying off` });
+        }
+
+        // Engagement quality rec
+        if (parseFloat(avgEng) < 3) {
+            recs.push({ icon:'💬', text: `Avg engagement is ${avgEng}% — boost it by adding a clear <strong>call-to-action</strong> (question, prompt, or share ask) in your captions` });
+        } else if (parseFloat(avgEng) >= 6) {
+            recs.push({ icon:'🔥', text: `Exceptional engagement at <strong>${avgEng}%</strong> — your audience is highly active. Great time to pitch brand deals` });
+        } else {
+            recs.push({ icon:'📊', text: `Solid engagement at <strong>${avgEng}%</strong> avg — test emotional hooks in opening lines to push higher` });
+        }
+
+        // Platform-specific rec
+        const platRecs = {
+            instagram: `Reels get 3× the reach of static posts. Cross-post your best YouTube clips as short Reels (under 90 sec) with hooks in the first 3 seconds`,
+            tiktok:    `TikTok rewards watch-time — open every video with a bold statement or question. Stitch and duet trending conversations in mental health/fatherhood niches`,
+            youtube:   `YouTube's algorithm rewards long-form completion rates. Add timestamps, strong episode thumbnails with emotional faces, and end-screen CTAs to drive subs`,
+        };
+        recs.push({ icon:'💡', text: platRecs[plat] });
+
+        const meta = platformMeta[plat];
+        return `
+            <div class="strategy-card" style="border-top:3px solid ${meta.color}">
+                <div class="strategy-platform" style="color:${meta.color}">${meta.icon} ${meta.label}</div>
+                <div class="strategy-stats">
+                    <span>📊 ${avgEng}% avg eng</span>
+                    <span>👁 ${fmt(avgViews)} avg views</span>
+                    <span>📝 ${pp.length} posts total</span>
+                </div>
+                ${topPost ? `<div class="strategy-top-post">🏆 Top: <em>"${topPost.title.slice(0,55)}${topPost.title.length>55?'…':''}"</em> — ${fmt(topPost.views)} views</div>` : ''}
+                <div class="strategy-recs">
+                    ${recs.map(r => `<div class="strategy-rec"><span class="rec-icon">${r.icon}</span><span>${r.text}</span></div>`).join('')}
+                </div>
+            </div>`;
+    });
+
+    grid.innerHTML = cards.join('');
+}
+
+// ──────────────────────────
 //  INSIGHTS TAB
 // ──────────────────────────
 function renderInsights() {
     const posts = getPosts();
     const comments = getComments();
+
+    renderPlatformStrategies();
 
     // ─── S1: Heatmap ───
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -979,12 +1149,59 @@ function savePost(e) {
     renderPostAnalysis();
 }
 
+// ── Brand suggestions aligned with I'ght So Bloom ──
+const BRAND_SUGGESTIONS = [
+    { brand: 'BetterHelp',             type: 'sponsorship', platform: 'youtube',   range: '$1,500–$3,500', contact: 'creators@betterhelp.com',              why: 'Online therapy platform — ideal for mental health & healing conversations' },
+    { brand: 'Therapy for Black Men',  type: 'ambassador',  platform: 'instagram', range: '$500–$2,000',   contact: 'info@therapyforblackmen.org',           why: 'Direct mission alignment — Black men & emotional wellness' },
+    { brand: 'Calm',                   type: 'brand_deal',  platform: 'instagram', range: '$1,500–$3,500', contact: 'partnerships@calm.com',                 why: 'Meditation & mindfulness app — fits emotional intelligence themes' },
+    { brand: 'Audible',                type: 'sponsorship', platform: 'youtube',   range: '$1,000–$2,500', contact: 'acx.com/affiliate',                     why: 'Audiobooks — great fit for your guest-author episodes' },
+    { brand: 'Greenwood Bank',         type: 'sponsorship', platform: 'youtube',   range: '$2,000–$5,000', contact: 'partnerships@bankgreenwood.com',         why: 'Black-owned digital bank — strong cultural & community alignment' },
+    { brand: 'MasterClass',            type: 'affiliate',   platform: 'youtube',   range: '$800–$2,000',   contact: 'creators@masterclass.com',              why: 'Online learning from world-class experts — resonates with growth mindset audience' },
+    { brand: 'Bevel',                  type: 'brand_deal',  platform: 'instagram', range: '$1,000–$2,500', contact: 'marketing@getbevel.com',                why: 'Black men\'s grooming brand — strong demographic match' },
+    { brand: 'Open Path Collective',   type: 'ambassador',  platform: 'instagram', range: '$500–$1,500',   contact: 'partnerships@openpathcollective.org',   why: 'Affordable therapy network — supports your healing mission' },
+    { brand: 'Hay House Publishing',   type: 'affiliate',   platform: 'youtube',   range: '$500–$1,500',   contact: 'affiliate@hayhouse.com',                why: 'Self-help & spiritual books — great for guest book mentions' },
+    { brand: 'Blinkist',               type: 'sponsorship', platform: 'youtube',   range: '$800–$2,000',   contact: 'creators@blinkist.com',                 why: 'Book summaries app — perfect for your learning-focused audience' },
+    { brand: 'Riverside.fm',           type: 'sponsorship', platform: 'youtube',   range: '$800–$1,800',   contact: 'partners@riverside.fm',                 why: 'Podcast recording platform — podcasters sponsoring podcasters' },
+    { brand: 'Athletic Greens (AG1)',  type: 'sponsorship', platform: 'tiktok',    range: '$2,000–$4,000', contact: 'creators@athleticgreens.com',           why: 'Wellness supplement — growing creator program, wellness-aligned' },
+    { brand: 'Talkspace',              type: 'sponsorship', platform: 'youtube',   range: '$1,500–$3,000', contact: 'partnerships@talkspace.com',            why: 'Online therapy — high alignment with mental health content' },
+    { brand: 'The Gathering Spot',     type: 'ambassador',  platform: 'instagram', range: '$500–$2,000',   contact: 'hello@tgs.club',                        why: 'Black professional community & events — cultural alignment' },
+    { brand: 'Whoop',                  type: 'affiliate',   platform: 'tiktok',    range: '$500–$1,500',   contact: 'partners@whoop.com',                    why: 'Fitness & recovery tracker — connects to self-care themes' },
+    { brand: 'Cash App',               type: 'sponsorship', platform: 'tiktok',    range: '$2,500–$5,000', contact: 'cashapp.com/creator-program',           why: 'Strong Black creator program — large budget, broad demographic fit' },
+];
+
+function prefillDeal(idx) {
+    const s = BRAND_SUGGESTIONS[idx];
+    document.querySelector('.modal-form input[name="brand"]').value   = s.brand;
+    document.querySelector('.modal-form select[name="platform"]').value = s.platform;
+    document.querySelector('.modal-form select[name="type"]').value    = s.type;
+    document.querySelector('.modal-form input[name="contact"]').value  = s.contact;
+    // highlight active suggestion
+    document.querySelectorAll('.suggestion-chip').forEach((el, i) => el.classList.toggle('active', i === idx));
+}
+
 // Deal Modal
 function openDealModal(existing) {
     const d = existing || { brand: '', amount: '', platform: 'instagram', type: 'sponsorship', status: 'prospect', date: '', deliverables: '', postUrl: '', contact: '', deadline: '', notes: '' };
     const isEdit = !!existing;
+
+    const suggestionsHtml = isEdit ? '' : `
+        <div class="suggestions-panel">
+            <div class="suggestions-label">💡 Brand Suggestions — aligned with I'ght So Bloom</div>
+            <div class="suggestions-chips">
+                ${BRAND_SUGGESTIONS.map((s, i) => `
+                    <button type="button" class="suggestion-chip" onclick="prefillDeal(${i})" title="${s.why}&#10;Est. range: ${s.range}">
+                        <span class="chip-brand">${s.brand}</span>
+                        <span class="chip-meta">${s.range} · ${s.type.replace('_',' ')}</span>
+                    </button>
+                `).join('')}
+            </div>
+            <div class="suggestions-tip">Click a suggestion to pre-fill the form — hover for details</div>
+        </div>
+    `;
+
     openModal(`
         <div class="modal-title">${isEdit ? 'Edit Deal' : 'Add New Deal'}</div>
+        ${suggestionsHtml}
         <form class="modal-form" onsubmit="saveDeal(event, '${isEdit ? d.id : ''}')">
             <label>Brand <input type="text" name="brand" value="${d.brand}" required></label>
             <div class="form-row">
