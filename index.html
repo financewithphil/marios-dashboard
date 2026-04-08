@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mario's Dashboard - I'ght So Bloom Analytics</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-left">
+            <h1 class="header-title">Mario's Dashboard <span class="header-brand">I'ght So Bloom Analytics</span></h1>
+            <p class="header-subtitle">Social Media Analytics & Content Management</p>
+        </div>
+        <div class="header-right">
+            <div class="data-status">
+                <span class="status-dot"></span>
+                <span id="statusText">0 posts</span>
+                <span class="status-sep">|</span>
+                <span id="lastUpdated">--</span>
+            </div>
+            <button class="btn btn-secondary" onclick="refreshData()">Refresh Data</button>
+            <button class="btn btn-secondary" onclick="exportData()">Export Data</button>
+            <label class="btn btn-secondary import-btn">
+                Import Data
+                <input type="file" accept=".json" onchange="importData(event)" hidden>
+            </label>
+        </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="tabs">
+        <button class="tab active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+        <button class="tab" data-tab="posts" onclick="switchTab('posts')">Post Analysis</button>
+        <button class="tab" data-tab="insights" onclick="switchTab('insights')">Insights</button>
+    </nav>
+
+    <!-- Tab: Overview -->
+    <main id="tab-overview" class="tab-content active">
+        <!-- KPI Cards -->
+        <section class="kpi-grid kpi-8">
+            <div class="kpi-card"><div class="kpi-label">Total Followers</div><div class="kpi-value" id="kpi-followers">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Views</div><div class="kpi-value" id="kpi-views">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Avg Engagement Rate</div><div class="kpi-value" id="kpi-engagement">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Posts</div><div class="kpi-value" id="kpi-posts">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Comments</div><div class="kpi-value" id="kpi-comments">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Likes</div><div class="kpi-value" id="kpi-likes">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Viral Posts</div><div class="kpi-value" id="kpi-viral">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Cross-Posts</div><div class="kpi-value" id="kpi-crossposts">--</div></div>
+        </section>
+
+        <!-- Main Charts -->
+        <section class="chart-grid-2x2">
+            <div class="card chart-card"><h3>Monthly Post Activity</h3><div class="chart-wrap"><canvas id="chartMonthlyActivity"></canvas></div></div>
+            <div class="card chart-card"><h3>Engagement Rate by Platform</h3><div class="chart-wrap"><canvas id="chartEngagementPlatform"></canvas></div></div>
+            <div class="card chart-card"><h3>Content Performance - Views</h3><div class="chart-wrap"><canvas id="chartTopPosts"></canvas></div></div>
+            <div class="card chart-card"><h3>Platform Distribution</h3><div class="chart-wrap"><canvas id="chartPlatformDist"></canvas></div></div>
+        </section>
+
+        <!-- Last Posted & Cadence -->
+        <section class="cadence-grid">
+            <div class="card cadence-card" id="cadence-instagram"></div>
+            <div class="card cadence-card" id="cadence-tiktok"></div>
+            <div class="card cadence-card" id="cadence-youtube"></div>
+        </section>
+
+        <!-- Response Rate Section -->
+        <h2 class="section-title">Response Rate</h2>
+        <section class="kpi-grid kpi-4">
+            <div class="kpi-card"><div class="kpi-label">Overall Response Rate</div><div class="kpi-value" id="kpi-response-rate">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Unreplied Comments</div><div class="kpi-value" id="kpi-unreplied">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Unanswered Questions</div><div class="kpi-value" id="kpi-unanswered">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Priority Unreplied</div><div class="kpi-value" id="kpi-priority-unreplied">--</div></div>
+        </section>
+        <section class="chart-grid-2">
+            <div class="card chart-card"><h3>Response Rate by Platform</h3><div class="chart-wrap"><canvas id="chartResponsePlatform"></canvas></div></div>
+            <div class="card chart-card"><h3>Response by Sentiment</h3><div class="chart-wrap"><canvas id="chartResponseSentiment"></canvas></div></div>
+        </section>
+
+        <!-- Revenue Tracker -->
+        <h2 class="section-title">Revenue Tracker</h2>
+        <section class="kpi-grid kpi-4">
+            <div class="kpi-card"><div class="kpi-label">Total Revenue</div><div class="kpi-value" id="kpi-revenue">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Revenue per 1K Views</div><div class="kpi-value" id="kpi-rev-per-view">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Revenue per Follower</div><div class="kpi-value" id="kpi-rev-per-follower">--</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Deals</div><div class="kpi-value" id="kpi-total-deals">--</div></div>
+        </section>
+        <div class="card" style="margin-top:16px">
+            <div class="table-header">
+                <h3>Brand Deals</h3>
+                <button class="btn btn-accent" onclick="openDealModal()">+ Add Deal</button>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table" id="dealsTable">
+                    <thead>
+                        <tr><th>Date</th><th>Brand</th><th>Platform</th><th>Type</th><th>Amount</th><th>Status</th><th>Notes</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Tab: Post Analysis -->
+    <main id="tab-posts" class="tab-content">
+        <!-- Filter Bar -->
+        <section class="filter-bar card">
+            <select id="filterPlatform" onchange="applyPostFilters()">
+                <option value="all">All Platforms</option>
+                <option value="instagram">Instagram</option>
+                <option value="tiktok">TikTok</option>
+                <option value="youtube">YouTube</option>
+            </select>
+            <select id="filterType" onchange="applyPostFilters()">
+                <option value="all">All Types</option>
+                <option value="reel">Reel</option>
+                <option value="carousel">Carousel</option>
+                <option value="story">Story</option>
+                <option value="video">Video</option>
+                <option value="short">Short</option>
+                <option value="post">Post</option>
+            </select>
+            <input type="date" id="filterDateStart" onchange="applyPostFilters()">
+            <input type="date" id="filterDateEnd" onchange="applyPostFilters()">
+            <select id="filterSort" onchange="applyPostFilters()">
+                <option value="newest">Newest</option>
+                <option value="views">Most Views</option>
+                <option value="likes">Most Likes</option>
+                <option value="comments">Most Comments</option>
+                <option value="engagement">Highest Engagement</option>
+            </select>
+            <button class="btn btn-accent" onclick="openPostModal()">+ Add Post</button>
+        </section>
+
+        <!-- Post Charts -->
+        <section class="chart-grid-2">
+            <div class="card chart-card"><h3>Post Performance Over Time</h3><div class="chart-wrap"><canvas id="chartPostPerformance"></canvas></div></div>
+            <div class="card chart-card"><h3>Best Posting Times</h3><div class="chart-wrap"><canvas id="chartBestTimes"></canvas></div></div>
+        </section>
+
+        <!-- Posts Table -->
+        <div class="card" style="margin-top:16px">
+            <h3>All Posts</h3>
+            <div class="table-responsive">
+                <table class="data-table" id="postsTable">
+                    <thead>
+                        <tr>
+                            <th>Title</th><th>Platform</th><th>Type</th>
+                            <th class="sortable" onclick="sortPostsBy('newest')">Date <span id="sort-arrow-newest">▼</span></th>
+                            <th class="sortable" onclick="sortPostsBy('views')">Views <span id="sort-arrow-views"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('likes')">Likes <span id="sort-arrow-likes"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('comments')">Comments <span id="sort-arrow-comments"></span></th>
+                            <th class="sortable" onclick="sortPostsBy('engagement')">Engagement % <span id="sort-arrow-engagement"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="pagination" id="postsPagination"></div>
+        </div>
+    </main>
+
+    <!-- Tab: Insights -->
+    <main id="tab-insights" class="tab-content">
+        <!-- S1: Heatmap -->
+        <div class="card"><h3>Optimal Posting Times</h3><div id="heatmapContainer" class="heatmap-container"></div></div>
+
+        <!-- S2: Content Category Performance -->
+        <div class="card chart-card"><h3>Content Category Performance</h3><div class="chart-wrap"><canvas id="chartCategoryPerf"></canvas></div></div>
+
+        <!-- S3: Engagement Funnel -->
+        <div class="card"><h3>Engagement Funnel by Platform</h3><div class="funnel-grid" id="funnelGrid"></div></div>
+
+        <!-- S4: Viral Posts -->
+        <div class="card">
+            <h3>Viral Posts <span class="badge">views &gt; 3x avg</span></h3>
+            <div class="table-responsive">
+                <table class="data-table" id="viralTable">
+                    <thead><tr><th>Title</th><th>Platform</th><th>Views</th><th>Engagement Rate</th><th>Date</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- S5: Growth Velocity -->
+        <div class="card chart-card"><h3>Growth Velocity - Posts Per Month</h3><div class="chart-wrap"><canvas id="chartGrowthVelocity"></canvas></div></div>
+
+        <!-- S6: Hashtag Performance -->
+        <div class="card chart-card"><h3>Top Hashtag Performance</h3><div class="chart-wrap"><canvas id="chartHashtags"></canvas></div></div>
+
+        <!-- S7: Cross-Posted Content -->
+        <div class="card">
+            <h3>Cross-Posted Content</h3>
+            <div class="table-responsive">
+                <table class="data-table" id="crossPostTable">
+                    <thead><tr><th>Title</th><th>Platforms</th><th>Total Views</th><th>Total Likes</th><th>Total Comments</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- S8: Superfans -->
+        <div class="card">
+            <h3>Superfans - Top Commenters</h3>
+            <div class="table-responsive">
+                <table class="data-table" id="superfansTable">
+                    <thead><tr><th>Rank</th><th>Username</th><th>Comment Count</th><th>Platforms</th><th>Last Comment</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- S9: Hook Type Performance -->
+        <div class="chart-grid-2">
+            <div class="card chart-card"><h3>Hook Type Performance</h3><div class="chart-wrap"><canvas id="chartHookPerf"></canvas></div></div>
+            <div class="card chart-card"><h3>Hook Type Distribution</h3><div class="chart-wrap"><canvas id="chartHookDist"></canvas></div></div>
+        </div>
+
+        <!-- S10: Caption Hook Library -->
+        <div class="card">
+            <h3>Caption Hook Library</h3>
+            <div class="table-responsive">
+                <table class="data-table" id="captionHookTable">
+                    <thead><tr><th>First Line</th><th>Platform</th><th>Views</th><th>Engagement Rate</th><th>Copy</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- S11: Action Required -->
+        <div class="card">
+            <h3>Action Required - High-Value Unanswered</h3>
+            <div class="table-responsive">
+                <table class="data-table" id="actionRequiredTable">
+                    <thead><tr><th>Username</th><th>Comment</th><th>Platform</th><th>Likes</th><th>Date</th><th>Age</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Overlay -->
+    <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <button class="modal-close" onclick="closeModalForce()">&times;</button>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
